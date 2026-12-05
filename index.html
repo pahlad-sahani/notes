@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notes Builder</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:calc(var(--hh,8rem) + env(safe-area-inset-top,0px) + 3.5rem);-webkit-text-size-adjust:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:#fff}
+@media (prefers-color-scheme: dark){body::before{background:#0f172a}}
+.btn{padding:.3rem .65rem;border-radius:.5rem;font-size:.75rem;font-weight:500;background:#e2e8f0;color:#0f172a;white-space:nowrap}
+.btn:hover{background:#c7d2fe}
+@media (prefers-color-scheme: dark){.btn{background:#1e293b;color:#e2e8f0}.btn:hover{background:#3730a3}}
+.strip{display:flex;align-items:center;gap:.4rem;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.strip::-webkit-scrollbar{display:none}
+.strip>*{flex:none}
+.grp{display:flex;align-items:center;gap:.25rem}
+@media (min-width:768px){.strip{flex-wrap:wrap;overflow:visible;white-space:normal}}
+/* left sidebar: vertical on desktop/tablet, horizontal strip on phones */
+#side{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hh,6rem));z-index:15;display:flex;align-items:center;gap:.4rem;overflow-x:auto;white-space:nowrap;scrollbar-width:none;padding:.4rem .6rem;margin-top:.5rem;background:#fff;border:1px solid #e2e8f0;border-radius:.6rem}
+#side::-webkit-scrollbar{display:none}
+#side>*{flex:none}
+@media (prefers-color-scheme: dark){#side{background:#0f172a;border-color:#334155}}
+@media (min-width:768px){
+ #side{flex-direction:column;align-items:stretch;width:11rem;overflow-x:hidden;overflow-y:auto;white-space:normal;padding:.6rem;margin-top:1.25rem;top:calc(env(safe-area-inset-top,0px) + var(--hh,6rem) + .75rem);max-height:calc(100dvh - var(--hh,6rem) - env(safe-area-inset-top,0px) - 1.5rem)}
+ #add{flex-direction:column;align-items:stretch;width:100%}
+ #add .btn{text-align:left;width:100%}
+}
+@media (pointer:coarse){.btn{padding:.5rem .8rem;font-size:.8rem;min-height:38px}.sw{width:30px!important;height:30px!important}.ctl button{padding:.35rem .7rem!important;font-size:1rem}}
+@media (hover:none){.ctl{opacity:1!important}}
+.ed{outline:none;overflow-wrap:anywhere;word-break:break-word}
+.ed:empty:before{content:attr(data-ph);color:#94a3b8}
+.ed:focus{box-shadow:0 0 0 2px #818cf855;border-radius:6px}
+.ed-win{outline:none;cursor:text;border-radius:4px;padding:0 2px;margin-left:-2px}
+.ed-win:focus{box-shadow:0 0 0 2px #818cf855}
+.ed-win:empty:before{content:attr(data-ph);color:#94a3b8;opacity:.7}
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tbl table{width:100%;border-collapse:collapse;font-size:.9rem}
+.tbl th,.tbl td{border:1px solid #cbd5e1;padding:.4rem .6rem;min-width:5.5rem;vertical-align:top;overflow-wrap:anywhere;outline:none}
+.tbl th{background:#e0e7ff;color:#3730a3;text-align:left;font-weight:700}
+.tbl th:focus,.tbl td:focus{box-shadow:inset 0 0 0 2px #818cf8}
+.doc-tab{display:inline-flex;align-items:center;gap:.15rem;background:#e2e8f0;color:#0f172a;border-radius:.375rem;padding:0 .25rem 0 .5rem;font-size:.7rem;font-weight:500;max-width:200px}
+.doc-tab:hover{background:#c7d2fe}
+.doc-active{background:#4f46e5;color:#fff}
+.doc-active:hover{background:#4338ca}
+.doc-name{padding:.25rem 0;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:transparent;border:0;cursor:pointer;color:inherit;font:inherit;text-align:left}
+.doc-del{padding:.1rem .3rem;background:transparent;border:0;border-radius:.25rem;cursor:pointer;color:inherit;opacity:.6;font-size:.7rem;line-height:1}
+.doc-del:hover{opacity:1;background:rgba(0,0,0,.15)}
+.doc-active .doc-del:hover{background:rgba(255,255,255,.25)}
+@media (prefers-color-scheme: dark){.doc-tab{background:#1e293b;color:#e2e8f0}.doc-tab:hover{background:#3730a3}.doc-active{background:#6366f1;color:#fff}}
+.blk.active{box-shadow:-3px 0 0 #6366f1;padding-left:.5rem;border-radius:4px}
+pre,.code{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+.sw{width:20px;height:20px;border-radius:9999px;border:1px solid #94a3b8}
+.ed,.btn,select{font-size:max(16px,inherit)}
+.btn{font-size:.75rem}
+@media (pointer:coarse){.btn{font-size:.8rem}select.btn{font-size:16px}}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@page{margin:12mm}
+@media print{
+ body{background:#fff!important}body::before{display:none}
+ .no-print{display:none!important}
+ .paper{box-shadow:none!important;padding:0!important;max-width:100%!important;border-radius:0!important}
+ .blk{break-inside:avoid;box-shadow:none!important;padding-left:0!important}
+}
+</style>
+</head>
+<body class="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+<header class="no-print sticky z-20 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700" style="top:env(safe-area-inset-top,0px)">
+ <div class="max-w-6xl mx-auto py-2 space-y-1.5" style="padding-left:max(.75rem,env(safe-area-inset-left));padding-right:max(.75rem,env(safe-area-inset-right))">
+  <div class="flex items-center gap-2">
+   <h1 class="font-bold text-indigo-600 dark:text-indigo-400 text-base sm:text-lg">📝 Notes Builder</h1><span class="flex-1"></span>
+   <button id="pdf" class="btn !bg-indigo-600 !text-white hover:!bg-indigo-700">📄 Download PDF</button>
+   <button id="clr" class="btn">🗑 Clear all</button>
+  </div>
+  <div class="strip text-xs">
+   <span class="text-[11px] uppercase tracking-wide text-slate-500">Documents</span>
+   <button id="new-doc" class="btn !bg-indigo-600 !text-white hover:!bg-indigo-700">➕ New</button>
+   <button id="save-btn" class="btn">💾 Save</button>
+   <span id="docs" class="grp flex-wrap"></span>
+  </div>
+  <div class="strip text-xs">
+   <span class="text-[11px] uppercase tracking-wide text-slate-500">Format</span>
+   <div class="grp">
+    <button class="btn fm" data-c="bold"><b>B</b></button><button class="btn fm" data-c="italic"><i>I</i></button><button class="btn fm" data-c="underline"><u>U</u></button>
+    <select id="size" class="btn"><option value="">Size</option><option value="2">Small</option><option value="3">Normal</option><option value="5">Large</option><option value="6">X-Large</option></select>
+    <button class="btn fm" data-c="removeFormat">Clear</button>
+   </div>
+   <div class="grp"><span class="text-slate-500">Text</span><span id="fc" class="grp"></span><input id="fcu" type="color" value="#2563eb" class="w-7 h-7 p-0 border-0 bg-transparent" title="Custom text colour"></div>
+   <div class="grp"><span class="text-slate-500">Highlight</span><span id="bc" class="grp"></span><input id="bcu" type="color" value="#fde047" class="w-7 h-7 p-0 border-0 bg-transparent" title="Custom highlight"></div>
+  </div>
+ </div>
+</header>
+
+<div class="max-w-6xl mx-auto md:flex md:items-start md:gap-4" style="padding-left:max(.5rem,env(safe-area-inset-left));padding-right:max(.5rem,env(safe-area-inset-right))">
+ <aside id="side" class="no-print">
+  <span id="add-lbl" class="text-[11px] uppercase tracking-wide text-slate-500">Add at end</span>
+  <span id="add" class="grp"></span>
+ </aside>
+ <main class="flex-1 min-w-0 py-4 sm:py-5">
+  <div id="paper" class="paper max-w-3xl w-full mx-auto bg-white text-slate-900 rounded-xl sm:rounded-2xl shadow p-4 sm:p-6 md:p-10">
+   <div id="title" contenteditable="true" data-ph="Document title" class="ed text-2xl sm:text-3xl font-extrabold text-slate-900 pb-3 mb-4 sm:mb-5 border-b-4 border-indigo-500"></div>
+   <div id="list" class="space-y-3 sm:space-y-4"></div>
+   <p id="empty" class="no-print hidden text-center text-slate-400 py-10">No blocks yet. Use “Add” on the left.</p>
+  </div>
+ </main>
+</div>
+
+<script>
+function mkTable(r,c){
+ const cell=(t,x)=>`<${t} contenteditable="true">${x}</${t}>`;
+ let h="<thead><tr>";for(let j=1;j<=c;j++)h+=cell("th","Header "+j);
+ h+="</tr></thead><tbody>";
+ for(let i=0;i<r;i++){h+="<tr>";for(let j=0;j<c;j++)h+=cell("td","");h+="</tr>"}
+ return h+"</tbody>";
+}
+const T={
+ heading:{l:"Heading",i:"🔠",ed:"text-xl sm:text-2xl font-extrabold text-indigo-700 border-b-2 border-indigo-200 pb-1",ph:"Heading"},
+ paragraph:{l:"Paragraph",i:"¶",ed:"text-[15px] leading-relaxed",ph:"Write a paragraph…"},
+ points:{l:"Points",i:"•",list:1,init:"<li>Point one</li><li>Point two</li>"},
+ table:{l:"Table",i:"▦",tbl:1,init:mkTable(2,3)},
+ definition:{l:"Definition",i:"📖",box:"rounded-xl border border-sky-300 border-l-4 border-l-sky-500 bg-sky-50 p-3",bd:"text-sky-700",ed:"text-[15px] leading-relaxed",ph:"Write the definition…"},
+ syntax:{l:"Syntax",i:"🧩",box:"rounded-xl border border-amber-300 border-l-4 border-l-amber-500 bg-amber-50 p-3",bd:"text-amber-700",ed:"code text-sm text-amber-950",ph:"syntax here"},
+ example:{l:"Example",i:"💻",win:"example.py",ed:"code p-3 text-sm text-slate-100",ph:"# write code"},
+ output:{l:"Output",i:"▶",win:"Terminal",term:1,ed:"code p-3 text-sm text-emerald-300",ph:"output here"},
+ important:{l:"Important Point",i:"⚠️",box:"rounded-xl border border-rose-300 border-l-4 border-l-rose-500 bg-rose-50 p-3",bd:"text-rose-700",ed:"text-[15px] leading-relaxed",ph:"Write the important point…"},
+ question:{l:"Question",i:"❓",box:"rounded-xl border border-violet-300 border-l-4 border-l-violet-500 bg-violet-50 p-3",bd:"text-violet-700",ed:"text-[15px] font-semibold",ph:"Write the question…"},
+ answer:{l:"Answer",i:"✅",box:"rounded-xl border border-emerald-300 border-l-4 border-l-emerald-500 bg-emerald-50 p-3",bd:"text-emerald-700",ed:"text-[15px] leading-relaxed",ph:"Write the answer…"}
+};
+const KEY="notes-builder-v2";
+const uid=()=>Math.random().toString(36).slice(2,9);
+const sample=()=>[
+ {type:"heading",html:"Python Variables"},
+ {type:"definition",html:"A <b>variable</b> is a named container that stores a value in memory."},
+ {type:"points",html:"<li>No type declaration needed</li><li>Names are <span style=\"color:#dc2626\"><b>case-sensitive</b></span></li>"},
+ {type:"syntax",html:"variable_name = value"},
+ {type:"example",html:"name = \"Asha\"\nage = 20\nprint(name, age)"},
+ {type:"output",html:"Asha 20"},
+ {type:"important",html:"A variable name cannot start with a digit."},
+ {type:"question",html:"Is Python statically typed?"},
+ {type:"answer",html:"No. Python is dynamically typed."}
+].map(b=>({id:uid(),...b}));
+let blocks,title,activeId=null,store;
+loadStore();
+blocks=activeDoc().blocks;
+title=activeDoc().title;
+const save=()=>{const d=activeDoc();if(d){d.title=title;d.blocks=blocks;d.updatedAt=Date.now();}saveStore();};
+const $=id=>document.getElementById(id);
+const dots='<span class="w-2.5 h-2.5 rounded-full bg-red-400"></span><span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span><span class="w-2.5 h-2.5 rounded-full bg-green-400"></span>';
+
+/* multi-document storage */
+function loadStore(){
+ try{
+  const v1=JSON.parse(localStorage.getItem("notes-builder-v1")||"null");
+  if(v1&&v1.blocks){const id=uid();store={docs:[{id,title:v1.title||"Python Notes",blocks:v1.blocks,updatedAt:Date.now()}],activeId:id};return;}
+  const s=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(s&&s.docs&&s.docs.length){store=s;return;}
+ }catch(_){}
+ const id=uid();
+ store={docs:[{id,title:"Python Notes",blocks:sample(),updatedAt:Date.now()}],activeId:id};
+}
+function saveStore(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(_){}}
+function activeDoc(){return store.docs.find(d=>d.id===store.activeId)||store.docs[0]}
+function switchToDoc(id){
+ store.activeId=id;saveStore();
+ const d=activeDoc();
+ blocks=d.blocks;title=d.title;activeId=null;
+ $("title").innerHTML=title;document.title=$("title").textContent||"Notes";
+ render();renderDocs();
+}
+function newDoc(){
+ const id=uid();
+ store.docs.unshift({id,title:"Untitled Notes",blocks:[],updatedAt:Date.now()});store.activeId=id;saveStore();
+ switchToDoc(id);
+ setTimeout(()=>$("title").focus(),50);
+}
+function deleteDoc(id){
+ if(store.docs.length<=1){
+  const d=store.docs[0];
+  d.blocks=[];d.title="Untitled Notes";d.updatedAt=Date.now();
+  saveStore();switchToDoc(d.id);return;
+ }
+ const idx=store.docs.findIndex(d=>d.id===id);
+ store.docs.splice(idx,1);
+ if(store.activeId===id)store.activeId=store.docs[Math.max(0,idx-1)].id;
+ saveStore();switchToDoc(store.activeId);
+}
+function escapeHtml(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function renderDocs(){
+ const strip=$("docs");if(!strip)return;
+ strip.innerHTML=store.docs.map(d=>{
+  const active=d.id===store.activeId;
+  const label=escapeHtml((d.title||"Untitled").replace(/<[^>]+>/g,"")||"Untitled");
+  return `<span class="doc-tab ${active?"doc-active":""}"><button class="doc-name" data-doc="${d.id}" title="Open this document">${label}</button><button class="doc-del" data-del="${d.id}" title="Delete document">✕</button></span>`;
+ }).join("");
+}
+function toast(msg){
+ let t=$("toast");
+ if(!t){t=document.createElement("div");t.id="toast";t.className="no-print fixed z-50 bottom-4 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-sm px-4 py-2 rounded-full shadow-lg pointer-events-none";t.style.transition="opacity .3s";t.style.opacity="0";document.body.appendChild(t);}
+ t.textContent=msg;t.style.opacity="1";
+ clearTimeout(t._h);t._h=setTimeout(()=>{t.style.opacity="0"},1500);
+}
+
+function setActive(id){
+ activeId=id;
+ document.querySelectorAll(".blk").forEach(el=>el.classList.toggle("active",el.dataset.id===id));
+ const idx=blocks.findIndex(x=>x.id===id);
+ $("add-lbl").textContent=idx>=0?`Insert after #${idx+1}`:"Add at end";
+}
+
+/* table operations (last row / last column) */
+function tableOp(b,op){
+ const t=document.createElement("table");t.innerHTML=b.html;
+ const rows=[...t.rows];if(!rows.length)return;
+ const cell=(tag)=>{const c=document.createElement(tag);c.contentEditable="true";return c};
+ if(op==="addcol")rows.forEach(r=>r.appendChild(cell(r.parentNode.tagName==="THEAD"?"th":"td")));
+ if(op==="delcol"&&rows[0].cells.length>1)rows.forEach(r=>r.lastElementChild.remove());
+ if(op==="addrow"){const last=rows[rows.length-1],nr=document.createElement("tr");
+  for(let i=0;i<last.cells.length;i++)nr.appendChild(cell("td"));
+  (t.tBodies[0]||t).appendChild(nr)}
+ if(op==="delrow"){const tb=t.tBodies[0];if(tb&&tb.rows.length>1)tb.lastElementChild.remove()}
+ b.html=t.innerHTML;
+}
+
+function body(b){
+ const t=T[b.type];
+ if(t.tbl)return `<div class="tbl rounded-lg"><table>${b.html}</table></div>`;
+ if(t.list)return `<ul class="ed list-disc pl-6 space-y-1 text-[15px] leading-relaxed" contenteditable="true">${b.html}</ul>`;
+ const ed=`<div class="ed ${t.ed}" contenteditable="true" data-ph="${t.ph}" spellcheck="false">${b.html}</div>`;
+ if(t.win)return `<div class="rounded-xl overflow-hidden border ${t.term?"border-emerald-800 bg-slate-950":"border-slate-700 bg-slate-900"}"><div class="flex items-center gap-1.5 px-3 py-2 ${t.term?"bg-emerald-900":"bg-slate-800"}">${dots}<span class="ml-2 text-xs truncate ${t.term?"text-emerald-300":"text-slate-400"}">${t.l} · </span><span class="ed-win text-xs truncate ${t.term?"text-emerald-300":"text-slate-400"}" contenteditable="true" spellcheck="false" data-ph="filename">${b.win!=null?b.win:t.win}</span></div>${ed}</div>`;
+ if(t.box)return `<div class="${t.box}"><div class="text-xs font-bold uppercase tracking-wide mb-1 ${t.bd}">${t.i} ${t.l}</div>${ed}</div>`;
+ return ed;
+}
+const tbtn=(a,x)=>`<button data-a="${a}" class="px-1.5 rounded bg-slate-100 dark:bg-slate-800 hover:text-indigo-600">${x}</button>`;
+function render(){
+ $("list").innerHTML=blocks.map((b,idx)=>`<div class="blk group ${b.id===activeId?"active":""}" data-id="${b.id}">
+  <div class="ctl no-print flex items-center gap-1 mb-1 text-xs text-slate-400 opacity-70 group-hover:opacity-100 overflow-x-auto"><span class="truncate">#${idx+1} · ${T[b.type].i} ${T[b.type].l}</span><span class="flex-1"></span>
+  ${b.type==="table"?tbtn("addrow","+Row")+tbtn("delrow","−Row")+tbtn("addcol","+Col")+tbtn("delcol","−Col"):""}
+  <button data-a="below" class="px-1.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-medium hover:bg-indigo-100" title="Insert next block right below this">+ Below</button>
+  <button data-a="up" class="px-1.5 hover:text-indigo-600" aria-label="Move up">↑</button><button data-a="down" class="px-1.5 hover:text-indigo-600" aria-label="Move down">↓</button><button data-a="del" class="px-1.5 hover:text-rose-600" aria-label="Delete">✕</button></div>${body(b)}</div>`).join("");
+ $("empty").classList.toggle("hidden",blocks.length>0);
+ setActive(blocks.some(x=>x.id===activeId)?activeId:null);
+}
+$("title").innerHTML=title;document.title=$("title").textContent||"Notes";
+$("title").addEventListener("input",e=>{title=e.target.innerHTML;document.title=e.target.textContent||"Notes";save();renderDocs();});
+$("title").addEventListener("focus",()=>setActive(null));
+
+$("add").innerHTML=Object.entries(T).map(([k,t])=>`<button class="btn" data-t="${k}">${t.i} ${t.l}</button>`).join("");
+$("add").addEventListener("click",e=>{
+ const k=e.target.closest("[data-t]")?.dataset.t;if(!k)return;
+ const nb={id:uid(),type:k,html:T[k].init||"",win:T[k].win||""};
+ const idx=blocks.findIndex(x=>x.id===activeId);
+ const insertAt=idx>=0?idx+1:blocks.length;
+ blocks.splice(insertAt,0,nb);
+ activeId=nb.id;
+ save();render();
+ const target=$("list").children[insertAt];
+ target.scrollIntoView({behavior:"smooth",block:"center"});
+ const f=target.querySelector(".ed,.tbl th");if(f)f.focus();
+});
+$("list").addEventListener("focusin",e=>{
+ const blk=e.target.closest(".blk");
+ if(blk)setActive(blk.dataset.id);
+});
+$("list").addEventListener("input",e=>{
+ const winEl=e.target.closest(".ed-win");
+ if(winEl){const b=blocks.find(x=>x.id===winEl.closest(".blk").dataset.id);b.win=winEl.textContent;save();return;}
+ const tb=e.target.closest(".tbl");
+ if(tb){const b=blocks.find(x=>x.id===tb.closest(".blk").dataset.id);b.html=tb.querySelector("table").innerHTML;save();return;}
+ const el=e.target.closest(".ed");if(!el)return;
+ const b=blocks.find(x=>x.id===el.closest(".blk").dataset.id);b.html=el.innerHTML;save();
+});
+$("list").addEventListener("paste",e=>{
+ if(!e.target.closest("[contenteditable]"))return;
+ e.preventDefault();
+ const cd=e.clipboardData,html=cd.getData("text/html"),txt=cd.getData("text/plain");
+ let rows=null;
+ if(html&&/<table/i.test(html)){
+  const t=new DOMParser().parseFromString(html,"text/html").querySelector("table");
+  if(t)rows=[...t.rows].map(r=>[...r.cells].map(c=>c.textContent.replace(/\s+/g," ").trim()));
+ }else if(/\t/.test(txt)&&/\n/.test(txt.trim())){
+  rows=txt.replace(/\r/g,"").replace(/\n+$/,"").split("\n").map(l=>l.split("\t").map(s=>s.trim()));
+ }
+ if(rows&&rows.length&&(rows.length>1||rows[0].length>1)){
+  const w=Math.max(...rows.map(r=>r.length));
+  const cell=(t,x)=>`<${t} contenteditable="true">${escapeHtml(x)}</${t}>`;
+  const row=(r,t)=>"<tr>"+Array.from({length:w},(_,j)=>cell(t,r[j]||"")).join("")+"</tr>";
+  const h="<thead>"+row(rows[0],"th")+"</thead><tbody>"+rows.slice(1).map(r=>row(r,"td")).join("")+"</tbody>";
+  const blk=e.target.closest(".blk"),i=blocks.findIndex(x=>x.id===blk?.dataset.id);
+  const nb={id:uid(),type:"table",html:h,win:""};
+  blocks.splice(i>=0?i+1:blocks.length,0,nb);activeId=nb.id;save();render();
+  toast("✓ Table pasted");return;
+ }
+ document.execCommand("insertText",false,txt);
+});
+$("list").addEventListener("click",e=>{
+ const blk=e.target.closest(".blk");
+ if(blk)setActive(blk.dataset.id);
+ const btn=e.target.closest("[data-a]");if(!btn)return;
+ const a=btn.dataset.a;
+ const id=blk.dataset.id,i=blocks.findIndex(x=>x.id===id);
+ if(a==="below"){
+  setActive(id);
+  $("add").scrollIntoView({behavior:"smooth",block:"nearest"});
+  return;
+ }
+ if(["addrow","delrow","addcol","delcol"].includes(a))tableOp(blocks[i],a);
+ if(a==="del"){blocks.splice(i,1);if(activeId===id)activeId=null;}
+ if(a==="up"&&i>0)[blocks[i-1],blocks[i]]=[blocks[i],blocks[i-1]];
+ if(a==="down"&&i<blocks.length-1)[blocks[i+1],blocks[i]]=[blocks[i],blocks[i+1]];
+ save();render();
+});
+
+/* formatting */
+document.execCommand("styleWithCSS",false,true);
+let saved=null;
+document.addEventListener("selectionchange",()=>{
+ const s=getSelection();
+ if(s.rangeCount&&s.anchorNode&&s.anchorNode.parentElement&&s.anchorNode.parentElement.closest("#list"))saved=s.getRangeAt(0).cloneRange();
+});
+function fmt(cmd,val){
+ if(saved){const s=getSelection();s.removeAllRanges();s.addRange(saved)}
+ document.execCommand(cmd,false,val);
+ const el=getSelection().anchorNode?.parentElement?.closest(".ed,.tbl");
+ if(el&&el.closest(".blk"))el.dispatchEvent(new Event("input",{bubbles:true}));
+}
+const keep=e=>{if(e.target.closest("button"))e.preventDefault()};
+const hd=document.querySelector("header");
+[hd,$("side")].forEach(n=>{n.addEventListener("mousedown",keep);n.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")keep(e)})});
+document.querySelectorAll(".fm").forEach(b=>b.addEventListener("click",()=>fmt(b.dataset.c)));
+const tc=["#0f172a","#dc2626","#ea580c","#ca8a04","#16a34a","#0891b2","#2563eb","#7c3aed","#db2777"];
+const bc=["#fef08a","#bbf7d0","#bae6fd","#fbcfe8","#fed7aa","transparent"];
+$("fc").innerHTML=tc.map(c=>`<button class="sw" style="background:${c}" data-c="${c}" aria-label="Text colour ${c}"></button>`).join("");
+$("bc").innerHTML=bc.map(c=>`<button class="sw" style="background:${c==="transparent"?"#fff":c}" data-c="${c}" title="${c==="transparent"?"No highlight":""}" aria-label="Highlight ${c}">${c==="transparent"?"<span style='font-size:10px;line-height:18px;display:block;text-align:center;color:#64748b'>✕</span>":""}</button>`).join("");
+$("fc").addEventListener("click",e=>{const c=e.target.closest("button")?.dataset.c;if(c)fmt("foreColor",c)});
+$("bc").addEventListener("click",e=>{const c=e.target.closest("button")?.dataset.c;if(c)fmt("hiliteColor",c)});
+$("fcu").addEventListener("change",e=>fmt("foreColor",e.target.value));
+$("bcu").addEventListener("change",e=>fmt("hiliteColor",e.target.value));
+$("size").addEventListener("change",e=>{if(e.target.value)fmt("fontSize",e.target.value);e.target.value=""});
+
+/* header height -> sticky offsets */
+const setH=()=>document.documentElement.style.setProperty("--hh",hd.offsetHeight+"px");
+try{new ResizeObserver(setH).observe(hd)}catch(_){addEventListener("resize",setH)}
+setH();
+
+/* download pdf */
+$("pdf").addEventListener("click",async()=>{
+ const btn=$("pdf");
+ if(typeof html2pdf==="undefined"){window.print();return;}
+ const orig=btn.textContent;
+ btn.textContent="⏳ Generating…";
+ btn.disabled=true;
+ document.querySelectorAll(".ctl").forEach(el=>el.style.display="none");
+ document.querySelectorAll(".blk.active").forEach(el=>el.classList.remove("active"));
+ const name=($("title").textContent.trim()||"notes").replace(/[^\w\s-]/g,"").replace(/\s+/g,"_")+".pdf";
+ try{
+  await html2pdf().set({
+   margin:10,
+   filename:name,
+   image:{type:"jpeg",quality:0.98},
+   html2canvas:{scale:2,useCORS:true},
+   jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
+   pagebreak:{mode:["avoid-all","css","legacy"]}
+  }).from($("paper")).save();
+ }catch(_){
+  window.print();
+ }finally{
+  document.querySelectorAll(".ctl").forEach(el=>el.style.display="");
+  setActive(activeId);
+  btn.textContent=orig;
+  btn.disabled=false;
+ }
+});
+
+/* clear */
+let armed=false;
+$("clr").addEventListener("click",e=>{
+ if(!armed){armed=true;e.target.textContent="Tap again to confirm";setTimeout(()=>{armed=false;e.target.textContent="🗑 Clear all"},2500);return}
+ armed=false;blocks=[];activeId=null;save();render();e.target.textContent="🗑 Clear all";
+});
+
+/* multi-document controls */
+$("new-doc").addEventListener("click",newDoc);
+$("save-btn").addEventListener("click",()=>{save();toast("✓ Saved");});
+$("docs").addEventListener("click",e=>{
+ const del=e.target.closest("[data-del]");
+ if(del){e.stopPropagation();deleteDoc(del.dataset.del);return;}
+ const open=e.target.closest("[data-doc]");
+ if(open)switchToDoc(open.dataset.doc);
+});
+renderDocs();
+render();
+</script>
+</body>
+</html>
